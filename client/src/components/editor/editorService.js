@@ -20,45 +20,61 @@ export const fetchProblem = async (problemId) => {
 
 /**
  * Run code against custom stdin or sample test cases
+ * Supports all parameter formats: language (string/id), sourceCode, problemId
  */
-export const runCode = async ({ sourceCode, languageId, stdin, problemId }) => {
+export const runCode = async ({ sourceCode, code, language, languageId, stdin, problemId }) => {
   const response = await fetch(`${API_BASE_URL}/execution/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      source_code: sourceCode,
-      language_id: languageId,
+      sourceCode: sourceCode || code,
+      language: language || languageId,
       stdin,
-      problem_id: problemId,
+      problemId,
     }),
   });
 
   if (!response.ok) {
     const errorData = await response.json();
-    throw new Error(errorData.message || 'Run code failed');
+    throw new Error(errorData.error || errorData.message || 'Run code failed');
   }
 
   return response.json();
 };
 
 /**
- * Submit code for full evaluation against all test cases
+ * Submit code for full evaluation against all test cases.
+ * Returns unified payload compatible with:
+ * - Priya's MongoDB Submission model
+ * - Arya's AI Interview question generator
+ * - Bhoomi's Socket.IO battle submission
  */
-export const submitCode = async ({ sourceCode, languageId, problemId, battleId }) => {
+export const submitCode = async ({
+  sourceCode,
+  code,
+  language,
+  languageId,
+  problemId,
+  battleId,
+  matchId,
+  roomCode,
+  userId,
+}) => {
   const response = await fetch(`${API_BASE_URL}/execution/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      source_code: sourceCode,
-      language_id: languageId,
-      problem_id: problemId,
-      battle_id: battleId,
+      sourceCode: sourceCode || code,
+      language: language || languageId,
+      problemId,
+      battleId: battleId || matchId || roomCode,
+      userId,
     }),
   });
 
   if (!response.ok) {
     const errorData = await response.json();
-    throw new Error(errorData.message || 'Code submission failed');
+    throw new Error(errorData.error || errorData.message || 'Code submission failed');
   }
 
   return response.json();

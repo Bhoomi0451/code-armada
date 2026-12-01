@@ -19,12 +19,11 @@ export default function OutputConsole({ result, loading }) {
     );
   }
 
-  const isAccepted = result.verdict === 'Accepted' || result.passed;
-  const isCompileError = result.verdict === 'Compilation Error' || result.compileOutput;
+  const isAccepted = result.verdict === 'Accepted' || result.status === 'Accepted' || result.passed;
+  const isCompileError = result.verdict === 'Compilation Error' || result.status === 'Compilation Error' || result.compileOutput;
 
   return (
     <div className="text-xs font-mono space-y-2">
-      {/* Verdict banner */}
       <div className="flex items-center justify-between pb-1 border-b border-gray-700">
         <div className="flex items-center gap-2">
           <span
@@ -36,7 +35,7 @@ export default function OutputConsole({ result, loading }) {
                 : 'text-yellow-400'
             }`}
           >
-            {result.verdict || 'Finished'}
+            {result.status || result.verdict || 'Finished'}
           </span>
           {result.totalTestCases && (
             <span className="text-gray-400">
@@ -45,22 +44,20 @@ export default function OutputConsole({ result, loading }) {
           )}
         </div>
 
-        {(result.runtime || result.memory) && (
+        {(result.runtime || result.memory || result.executionTime) && (
           <div className="text-gray-400 space-x-3">
-            {result.runtime && <span>Time: {result.runtime}</span>}
+            <span>Time: {result.runtime || `${result.executionTime}ms`}</span>
             {result.memory && <span>Memory: {result.memory}</span>}
           </div>
         )}
       </div>
 
-      {/* Compiler error box */}
       {isCompileError && (
         <div className="p-2 bg-red-950/40 text-red-300 rounded border border-red-800 whitespace-pre-wrap">
           {result.compileOutput || result.stderr || 'Compilation failed'}
         </div>
       )}
 
-      {/* Test case tabs */}
       {result.testResults && result.testResults.length > 0 && !isCompileError && (
         <div>
           <div className="flex gap-2 mb-2 overflow-x-auto">
@@ -102,7 +99,6 @@ export default function OutputConsole({ result, loading }) {
         </div>
       )}
 
-      {/* Custom single output */}
       {!result.testResults && !isCompileError && (
         <div className="p-2 bg-black/40 rounded border border-gray-800">
           <span className="text-gray-500">Output:</span>

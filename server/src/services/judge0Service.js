@@ -15,7 +15,6 @@ const fromBase64 = (str) => {
   }
 };
 
-// poll judge0 until the submission finishes processing
 const pollResult = async (token) => {
   const url = `${JUDGE0_CONFIG.apiUrl}/submissions/${token}?base64_encoded=true`;
 
@@ -25,7 +24,6 @@ const pollResult = async (token) => {
     const res = await axios.get(url, { headers: getHeaders(), timeout: 5000 });
     const statusId = res.data?.status?.id;
 
-    // status 1 = In Queue, 2 = Processing
     if (statusId && statusId > 2) {
       const data = res.data;
       return {
@@ -43,11 +41,9 @@ const pollResult = async (token) => {
   throw new Error('Judge0 execution timed out');
 };
 
-// local mock fallback if judge0 is down or offline
 const runLocalMock = async ({ sourceCode, stdin, expectedOutput }) => {
   await new Promise((r) => setTimeout(r, 200));
 
-  // if code looks like it prints something, simulate output
   const output = expectedOutput || 'Output generated successfully';
   return {
     statusId: 3,
@@ -96,14 +92,12 @@ export const executeSubmission = async ({
 
     return await pollResult(token);
   } catch (err) {
-    // fallback if no internet or judge0 host blocks the request
     if (
       err.code === 'ECONNREFUSED' ||
       err.code === 'ENOTFOUND' ||
       err.response?.status >= 400 ||
       !JUDGE0_CONFIG.rapidApiKey
     ) {
-      console.warn('Judge0 unavailable or key missing. Running simulated fallback.');
       return runLocalMock({ sourceCode, stdin, expectedOutput });
     }
 

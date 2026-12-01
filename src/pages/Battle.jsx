@@ -34,6 +34,9 @@ function Battle() {
     sessionStorage.getItem("selectedProblem") || "null"
   );
 
+  const currentUser = JSON.parse(localStorage.getItem("user") || '{"username":"Tanya"}');
+  const playerName = currentUser?.username || currentUser?.name || "Tanya";
+
   const problem = selectedProblem || {
     title: "Two Sum",
     category: "Arrays",
@@ -155,41 +158,76 @@ public:
   };
 
 
-  // RUN CODE - FRONTEND DEMONSTRATION
-
-  const handleRun = () => {
-
+  const handleRun = async () => {
     setIsRunning(true);
+    setOutput("Running code on backend execution engine...");
+    setActiveTab("testcases");
 
-    setOutput("Preparing test cases...");
+    try {
+      const res = await fetch("/api/execution/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceCode: code,
+          language: language,
+          problemId: "two-sum",
+        }),
+      });
 
-    setTimeout(() => {
+      const data = await res.json();
+      setIsRunning(false);
 
+      if (data.compileOutput) {
+        setOutput(`Compilation Error:\n${data.compileOutput}`);
+      } else {
+        setOutput(
+          `Status: ${data.status}\n` +
+          `Test Cases Passed: ${data.passedTestCases} / ${data.totalTestCases}\n` +
+          `Runtime: ${data.runtime}\n` +
+          `Memory: ${data.memory}\n\n` +
+          (data.stdout ? `Standard Output:\n${data.stdout}` : '')
+        );
+      }
+    } catch (err) {
+      setIsRunning(false);
+      setOutput(`Execution failed: ${err.message}`);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setIsRunning(true);
+    setOutput("Evaluating submission against hidden test cases...");
+    setActiveTab("testcases");
+
+    try {
+      const res = await fetch("/api/execution/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceCode: code,
+          language: language,
+          problemId: "two-sum",
+          battleId: "BTL-101",
+        }),
+      });
+
+      const data = await res.json();
       setIsRunning(false);
 
       setOutput(
-        "Code execution is not connected yet.\n\n" +
-        "Your editor is ready. Connect the code execution API " +
-        "to run actual test cases."
+        `Final Verdict: ${data.status}\n` +
+        `Coding Score: ${data.codingScore}/100\n` +
+        `Test Cases Passed: ${data.passedTestCases} / ${data.totalTestCases}\n` +
+        `Execution Time: ${data.runtime}\n` +
+        `Memory: ${data.memory}\n\n` +
+        (data.status === "Accepted"
+          ? "🎉 All test cases passed successfully!"
+          : "⚠️ Some test cases failed.")
       );
-
-    }, 1000);
-
-  };
-
-
-  // SUBMIT CODE
-
-  const handleSubmit = () => {
-
-    setOutput(
-      "Submission received by the frontend.\n\n" +
-      "Actual code evaluation and winner determination " +
-      "will be connected through the backend."
-    );
-
-    setActiveTab("testcases");
-
+    } catch (err) {
+      setIsRunning(false);
+      setOutput(`Submission failed: ${err.message}`);
+    }
   };
 
 
@@ -267,11 +305,11 @@ public:
         <div className="battle-player-info">
 
           <div className="battle-player-avatar">
-            K
+            {playerName.charAt(0).toUpperCase()}
           </div>
 
           <div>
-            <h4>Kirti <span>(You)</span></h4>
+            <h4>{playerName} <span>(You)</span></h4>
             <p>Rating: 1450</p>
           </div>
 

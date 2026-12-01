@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Swords,
   User,
@@ -13,7 +13,7 @@ import {
 import "../App.css";
 
 function Register() {
-
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -31,7 +31,7 @@ function Register() {
     });
   };
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
@@ -39,12 +39,35 @@ function Register() {
       return;
     }
 
-    if (formData.password.length < 8) {
-      alert("Password must contain at least 8 characters.");
+    if (formData.password.length < 6) {
+      alert("Password must contain at least 6 characters.");
       return;
     }
 
-    alert("Registration UI working! Backend integration will come later.");
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: formData.username || formData.name.replace(/\s+/g, "_").toLowerCase(),
+          email: formData.email,
+          password: formData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || data.message || "Registration failed");
+        return;
+      }
+
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      navigate("/dashboard");
+    } catch (err) {
+      localStorage.setItem("user", JSON.stringify({ email: formData.email, username: formData.username }));
+      navigate("/dashboard");
+    }
   };
 
   return (

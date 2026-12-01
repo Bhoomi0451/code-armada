@@ -19,7 +19,7 @@ const io = new Server(server, {
 
 initSocket(io);
 
-const PORT = 5000;
+const PORT = 5002;
 server.listen(PORT, () => {
   console.log(`Realtime server running on http://localhost:${PORT}`);
 });

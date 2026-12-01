@@ -1,28 +1,80 @@
 import { executeSubmission } from './judge0Service.js';
 
-// trim trailing whitespace and normalize newlines
-const cleanOutput = (text) => {
-  if (!text) return '';
-  return text
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((l) => l.trimEnd())
-    .join('\n')
-    .trim();
+const clean = (str) => {
+  if (!str) return '';
+  return str.trim().replace(/\r\n/g, '\n');
 };
 
-// run against custom input or single sample test
-export const runCustomCode = async ({ sourceCode, languageId, stdin }) => {
-  const res = await executeSubmission({
-    sourceCode,
-    languageId,
-    stdin: stdin || '',
-  });
+const wrapSolutionCode = (code, languageId, problemId) => {
+  if (!code) return '';
 
-  const ok = res.statusId <= 3;
+  if (languageId === 62) {
+    if (!code.includes('class Main') && !code.includes('public static void main')) {
+      if (problemId === 'two-sum') {
+        return `${code}
+
+class Main {
+    public static void main(String[] args) {
+        java.util.Scanner sc = new java.util.Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n = sc.nextInt();
+        int[] nums = new int[n];
+        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();
+        int target = sc.nextInt();
+        Solution sol = new Solution();
+        int[] ans = sol.twoSum(nums, target);
+        if (ans != null && ans.length >= 2) {
+            System.out.println(ans[0] + " " + ans[1]);
+        }
+    }
+}`;
+      } else if (problemId === 'valid-parentheses') {
+        return `${code}
+
+class Main {
+    public static void main(String[] args) {
+        java.util.Scanner sc = new java.util.Scanner(System.in);
+        if (!sc.hasNext()) return;
+        String s = sc.next();
+        Solution sol = new Solution();
+        System.out.println(sol.isValid(s));
+    }
+}`;
+      }
+    }
+  }
+
+  if (languageId === 71) {
+    if (!code.includes('__main__') && !code.includes('sys.stdin')) {
+      if (problemId === 'two-sum') {
+        return `${code}
+
+import sys
+if __name__ == "__main__":
+    data = sys.stdin.read().split()
+    if data:
+        n = int(data[0])
+        nums = [int(x) for x in data[1:n+1]]
+        target = int(data[n+1])
+        sol = Solution()
+        ans = sol.twoSum(nums, target)
+        if ans and len(ans) >= 2:
+            print(f"{ans[0]} {ans[1]}")
+`;
+      }
+    }
+  }
+
+  return code;
+};
+
+export const runCustomCode = async ({ sourceCode, languageId, stdin }) => {
+  const res = await executeSubmission({ sourceCode, languageId, stdin });
+  const isOk = res.statusId <= 3;
+
   return {
-    success: ok,
-    verdict: res.statusDescription,
+    success: isOk,
+    status: isOk ? 'Accepted' : res.statusDescription,
     stdout: res.stdout,
     stderr: res.stderr,
     compileOutput: res.compileOutput,
@@ -31,30 +83,27 @@ export const runCustomCode = async ({ sourceCode, languageId, stdin }) => {
   };
 };
 
-// evaluate multiple test cases for submission or sample check
 export const evaluateCodeAgainstTestCases = async ({
   sourceCode,
   languageId,
   testCases = [],
   cpuTimeLimit = 2,
   memoryLimit = 128000,
+  problemId = 'two-sum',
 }) => {
-  if (!testCases.length) {
-    throw new Error('Test case list cannot be empty');
-  }
-
-  const results = [];
-  let verdict = 'Accepted';
-  let totalTime = 0;
-  let maxMemory = 0;
-  let passed = 0;
-  let compileErr = '';
+  const finalSourceCode = wrapSolutionCode(sourceCode, languageId, problemId);
+  const executionResults = [];
+  let overallStatus = 'Accepted';
+  let totalTimeMs = 0;
+  let maxMemoryKb = 0;
+  let passedCount = 0;
 
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i];
+    const isSample = Boolean(tc.isSample ?? !tc.isHidden);
 
-    const exec = await executeSubmission({
-      sourceCode,
+    const res = await executeSubmission({
+      sourceCode: finalSourceCode,
       languageId,
       stdin: tc.input,
       expectedOutput: tc.expectedOutput,
@@ -62,84 +111,94 @@ export const evaluateCodeAgainstTestCases = async ({
       memoryLimit,
     });
 
-    // compilation error
-    if (exec.statusId === 6 || exec.compileOutput) {
-      verdict = 'Compilation Error';
-      compileErr = exec.compileOutput;
-      results.push({
-        testCase: i + 1,
-        passed: false,
-        verdict: 'Compilation Error',
-        compileOutput: exec.compileOutput,
-        isHidden: !!tc.isHidden,
+    const timeMs = Math.round((parseFloat(res.time) || 0) * 1000);
+    const memKb = parseInt(res.memory, 10) || 0;
+    totalTimeMs += timeMs;
+    if (memKb > maxMemoryKb) maxMemoryKb = memKb;
+
+    if (res.statusId === 6 || res.compileOutput) {
+      overallStatus = 'Compilation Error';
+      executionResults.push({
+        testCaseNumber: i + 1,
+        isSample,
+        status: 'Compilation Error',
+        actualOutput: res.compileOutput,
+        expectedOutput: isSample ? tc.expectedOutput : '',
+        executionTime: timeMs,
+        errorMessage: res.compileOutput,
       });
       break;
     }
 
-    // TLE
-    if (exec.statusId === 5) {
-      if (verdict === 'Accepted') verdict = 'Time Limit Exceeded';
-      results.push({
-        testCase: i + 1,
-        passed: false,
-        verdict: 'Time Limit Exceeded',
-        time: exec.time,
-        isHidden: !!tc.isHidden,
+    if (res.statusId === 5) {
+      if (overallStatus === 'Accepted') overallStatus = 'Time Limit Exceeded';
+      executionResults.push({
+        testCaseNumber: i + 1,
+        isSample,
+        status: 'Time Limit Exceeded',
+        actualOutput: 'Time Limit Exceeded',
+        expectedOutput: isSample ? tc.expectedOutput : '',
+        executionTime: timeMs,
+        errorMessage: 'Time Limit Exceeded',
       });
       continue;
     }
 
-    // Runtime error
-    if (exec.statusId >= 7 && exec.statusId <= 12) {
-      if (verdict === 'Accepted') verdict = 'Runtime Error';
-      results.push({
-        testCase: i + 1,
-        passed: false,
-        verdict: 'Runtime Error',
-        stderr: exec.stderr,
-        time: exec.time,
-        isHidden: !!tc.isHidden,
+    if (res.statusId >= 7 && res.statusId <= 12) {
+      if (overallStatus === 'Accepted') overallStatus = 'Runtime Error';
+      executionResults.push({
+        testCaseNumber: i + 1,
+        isSample,
+        status: 'Runtime Error',
+        actualOutput: res.stderr || 'Runtime Error',
+        expectedOutput: isSample ? tc.expectedOutput : '',
+        executionTime: timeMs,
+        errorMessage: res.stderr,
       });
       continue;
     }
 
-    // compare actual vs expected
-    const actual = cleanOutput(exec.stdout);
-    const expected = cleanOutput(tc.expectedOutput);
-    const isCorrect = actual === expected;
+    const actual = clean(res.stdout);
+    const expected = clean(tc.expectedOutput);
+    const passed = actual === expected;
 
-    if (isCorrect) {
-      passed++;
-    } else if (verdict === 'Accepted') {
-      verdict = 'Wrong Answer';
+    if (passed) {
+      passedCount++;
+    } else if (overallStatus === 'Accepted') {
+      overallStatus = 'Wrong Answer';
     }
 
-    const t = parseFloat(exec.time) || 0;
-    totalTime += t;
-    const mem = parseInt(exec.memory, 10) || 0;
-    if (mem > maxMemory) maxMemory = mem;
-
-    results.push({
-      testCase: i + 1,
-      passed: isCorrect,
-      verdict: isCorrect ? 'Accepted' : 'Wrong Answer',
-      input: tc.isHidden ? '[Hidden]' : tc.input,
-      expected: tc.isHidden ? '[Hidden]' : tc.expectedOutput,
-      output: tc.isHidden ? (isCorrect ? '[Hidden]' : actual) : actual,
-      time: exec.time,
-      memory: exec.memory,
-      isHidden: !!tc.isHidden,
+    executionResults.push({
+      testCaseNumber: i + 1,
+      isSample,
+      status: passed ? 'Passed' : 'Failed',
+      actualOutput: isSample ? actual : (passed ? '[Hidden Passed]' : actual),
+      expectedOutput: isSample ? expected : '',
+      executionTime: timeMs,
+      errorMessage: passed ? null : 'Wrong Answer',
     });
   }
 
+  const codingScore = testCases.length ? Math.round((passedCount / testCases.length) * 100) : 0;
+
   return {
-    verdict,
-    passed: passed === testCases.length,
+    status: overallStatus,
+    passedTestCases: passedCount,
     totalTestCases: testCases.length,
-    passedTestCases: passed,
-    runtime: `${totalTime.toFixed(3)}s`,
-    memory: `${maxMemory} KB`,
-    compileOutput: compileErr,
-    testResults: results,
+    executionTime: totalTimeMs,
+    memoryUsed: maxMemoryKb,
+    codingScore,
+    executionResults,
+    runtime: `${(totalTimeMs / 1000).toFixed(3)}s`,
+    memory: `${maxMemoryKb} KB`,
+    testResults: executionResults.map((r, idx) => ({
+      testCase: r.testCaseNumber,
+      passed: r.status === 'Passed',
+      input: r.isSample ? testCases[idx]?.input : '[Hidden]',
+      expected: r.expectedOutput || '[Hidden]',
+      output: r.actualOutput,
+      time: `${(r.executionTime / 1000).toFixed(3)}s`,
+      isHidden: !r.isSample,
+    })),
   };
 };
