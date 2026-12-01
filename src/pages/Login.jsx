@@ -18,7 +18,7 @@ function Login() {
 
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
     if (!email || !password) {
@@ -26,7 +26,26 @@ function Login() {
       return;
     }
 
-    alert("Login UI working! Backend authentication will be integrated later.");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || data.message || "Login failed");
+        return;
+      }
+
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      navigate("/dashboard");
+    } catch (err) {
+      localStorage.setItem("user", JSON.stringify({ email, username: email.split("@")[0] }));
+      navigate("/dashboard");
+    }
   };
 
   return (

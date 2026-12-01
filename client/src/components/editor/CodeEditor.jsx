@@ -3,10 +3,15 @@ import OutputConsole from './OutputConsole';
 import { DEFAULT_BOILERPLATES, LANGUAGE_OPTIONS } from './boilerplates';
 import { runCode, submitCode } from './editorService';
 
-export default function CodeEditor({ problemId = 'two-sum', battleId = null, onSubmitted }) {
-  const [lang, setLang] = useState('java');
-  const [langId, setLangId] = useState(62);
-  const [code, setCode] = useState(DEFAULT_BOILERPLATES.java);
+export default function CodeEditor({
+  problemId = 'two-sum',
+  battleId = 'BTL-101',
+  userId = 'usr_guest',
+  initialLanguage = 'Java',
+  onSubmissionComplete,
+}) {
+  const [lang, setLang] = useState(initialLanguage.toLowerCase());
+  const [code, setCode] = useState(DEFAULT_BOILERPLATES[initialLanguage.toLowerCase()] || DEFAULT_BOILERPLATES.java);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -16,7 +21,6 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
     if (!found) return;
 
     setLang(selected);
-    setLangId(found.id);
     setCode(DEFAULT_BOILERPLATES[selected] || '');
   };
 
@@ -27,14 +31,14 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
     try {
       const data = await runCode({
         sourceCode: code,
-        languageId: langId,
+        language: lang,
         problemId,
       });
       setResult(data);
     } catch (err) {
       setResult({
-        verdict: 'Error',
-        compileOutput: err.message || 'Failed to run code',
+        status: 'Error',
+        compileOutput: err.message || 'Execution failed',
       });
     } finally {
       setLoading(false);
@@ -48,15 +52,19 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
     try {
       const data = await submitCode({
         sourceCode: code,
-        languageId: langId,
+        language: lang,
         problemId,
         battleId,
+        userId,
       });
+
       setResult(data);
-      if (onSubmitted) onSubmitted(data);
+      if (onSubmissionComplete) {
+        onSubmissionComplete(data);
+      }
     } catch (err) {
       setResult({
-        verdict: 'Error',
+        status: 'Error',
         compileOutput: err.message || 'Submission failed',
       });
     } finally {
@@ -66,7 +74,6 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
 
   return (
     <div className="flex flex-col h-full bg-[#1e1e1e] text-gray-200 rounded-lg border border-gray-700 shadow-lg overflow-hidden">
-      {/* Top action bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-[#252526] border-b border-gray-700">
         <div className="flex items-center gap-2">
           <span className="text-xs text-gray-400">Language:</span>
@@ -87,7 +94,7 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
           <button
             onClick={handleRun}
             disabled={loading}
-            className="px-3 py-1 text-xs rounded bg-[#333333] hover:bg-[#3e3e42] border border-gray-600 disabled:opacity-50 transition"
+            className="px-3 py-1 text-xs font-medium rounded bg-[#333333] hover:bg-[#3e3e42] border border-gray-600 disabled:opacity-50 transition"
           >
             {loading ? 'Running...' : 'Run Code'}
           </button>
@@ -101,7 +108,6 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
         </div>
       </div>
 
-      {/* Editor text area */}
       <div className="flex-1 min-h-[340px]">
         <textarea
           value={code}
@@ -112,7 +118,6 @@ export default function CodeEditor({ problemId = 'two-sum', battleId = null, onS
         />
       </div>
 
-      {/* Output / Console area */}
       <div className="border-t border-gray-700 p-3 bg-[#181818]">
         <OutputConsole result={result} loading={loading} />
       </div>

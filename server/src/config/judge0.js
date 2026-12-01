@@ -10,7 +10,6 @@ export const JUDGE0_CONFIG = {
   maxRetries: 20,
 };
 
-// Language IDs matching Judge0 standards
 export const SUPPORTED_LANGUAGES = [
   {
     id: 62,
@@ -22,11 +21,9 @@ export const SUPPORTED_LANGUAGES = [
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        // write your solution here
         
     }
-}
-`,
+}`,
   },
   {
     id: 71,
@@ -36,15 +33,11 @@ public class Main {
     starterCode: `import sys
 
 def main():
-    input_data = sys.stdin.read().split()
-    if not input_data:
-        return
-    # write your solution here
+    data = sys.stdin.read().split()
     
 
 if __name__ == "__main__":
-    main()
-`,
+    main()`,
   },
   {
     id: 54,
@@ -57,11 +50,9 @@ if __name__ == "__main__":
 using namespace std;
 
 int main() {
-    // write your solution here
     
     return 0;
-}
-`,
+}`,
   },
   {
     id: 63,
@@ -72,24 +63,38 @@ int main() {
 
 function solve() {
     const input = fs.readFileSync(0, 'utf-8').trim();
-    // write your solution here
     
 }
 
-solve();
-`,
+solve();`,
   },
 ];
 
-export const getHeaders = () => {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+export const resolveLanguage = (lang) => {
+  if (!lang && lang !== 0) return SUPPORTED_LANGUAGES[0];
 
+  if (typeof lang === 'number' || !isNaN(Number(lang))) {
+    const found = SUPPORTED_LANGUAGES.find((l) => l.id === Number(lang));
+    if (found) return found;
+  }
+
+  const query = String(lang).trim().toLowerCase();
+  const found = SUPPORTED_LANGUAGES.find(
+    (l) =>
+      l.slug === query ||
+      l.name.toLowerCase() === query ||
+      (query === 'c++' && l.slug === 'cpp') ||
+      (query === 'js' && l.slug === 'javascript')
+  );
+
+  return found || SUPPORTED_LANGUAGES[0];
+};
+
+export const getHeaders = () => {
+  const headers = { 'Content-Type': 'application/json' };
   if (JUDGE0_CONFIG.rapidApiKey) {
     headers['X-RapidAPI-Key'] = JUDGE0_CONFIG.rapidApiKey;
     headers['X-RapidAPI-Host'] = JUDGE0_CONFIG.rapidApiHost;
   }
-
   return headers;
 };
